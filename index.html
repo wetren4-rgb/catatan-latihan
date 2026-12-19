@@ -879,13 +879,6 @@ const race=p=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),6000))]);
   window.__kalRender=()=>{if(!fr){fr=document.createElement("iframe");fr.title="Kalender Workout";fr.setAttribute("allow","fullscreen");fr.onload=sync;fr.srcdoc=html();document.getElementById("pg-cal").appendChild(fr)}else sync()};
   new MutationObserver(()=>{if(fr)sync()}).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
 })();
-
-
-/* ===== penanda sementara untuk cek tampilan (v4), nanti dihapus ===== */
-setTimeout(()=>{try{const tg=window.Telegram&&window.Telegram.WebApp,tb=document.querySelector(".tb"),d=document.createElement("div");
-d.style.cssText="position:fixed;left:64px;right:8px;bottom:26px;z-index:99999;background:#000c;color:#0f0;font:11px monospace;padding:4px 6px;border-radius:4px;pointer-events:none;word-break:break-all";
-d.textContent="v4 | "+(tg?tg.platform:"no-tg")+" | fs="+(tg&&tg.isFullscreen)+" | safe="+JSON.stringify(tg&&tg.safeAreaInset)+" | content="+JSON.stringify(tg&&tg.contentSafeAreaInset)+" | st="+getComputedStyle(document.documentElement).getPropertyValue("--st")+" | cls="+document.documentElement.className+" | tb.top="+(tb?Math.round(tb.getBoundingClientRect().top):"?")+" | h="+innerHeight+" | scrollY="+scrollY;
-document.body.appendChild(d)}catch(e){}},900);
 </script>
 </body>
 </html>
