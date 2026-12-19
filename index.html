@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id">
+<html class="tgdesk" lang="id">
 <head>
 <meta charset="utf-8">
 <title>Catatan Latihan</title>
@@ -347,6 +347,15 @@ html{height:100%;height:var(--vh,100dvh);width:100%;overflow:hidden;overscroll-b
 
 /* bar atas memenuhi sampai ke tepi atas layar (area aman Telegram diisi warna bar) */
 .tb{padding-top:var(--st,0px)}
+
+/* grafik 7 hari: jalur penuh di tiap hari supaya kartu tidak terlihat kosong */
+#p-week .bars .bt{background:var(--tile);border-radius:6px;overflow:hidden}
+#p-week .bars .bt i{border-radius:6px 6px 0 0}
+#p-week .bars{min-height:110px;padding-top:0}
+
+/* Telegram desktop: bar atas mulai dari tepi atas, sisi kanan disisakan untuk tombol Telegram */
+:root.tgdesk{--st:0px}
+:root.tgdesk .tb{padding-right:116px}
 </style>
 </head>
 <body>
@@ -845,6 +854,8 @@ $("#nv").onclick=()=>{S.navMini=mid.classList.toggle("mini");save()};
 $("#dt").textContent=new Date().toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
 setInterval(()=>$("#clk").textContent=new Date().toLocaleTimeString("id-ID"),1000);
 try{const tg=window.Telegram&&window.Telegram.WebApp;if(tg){tg.ready();tg.expand();
+  /* khusus Telegram Desktop Windows: tombol Telegram hanya di pojok kanan atas, jadi bar app mulai dari tepi atas */
+  document.documentElement.classList.add("tgdesk");
   try{tg.disableVerticalSwipes&&tg.disableVerticalSwipes()}catch(e){}
   try{tg.requestFullscreen&&!tg.isFullscreen&&tg.requestFullscreen()}catch(e){}
   const vh=()=>{const h=tg.viewportHeight||tg.viewportStableHeight;if(h)document.documentElement.style.setProperty("--vh",h+"px")};vh();
