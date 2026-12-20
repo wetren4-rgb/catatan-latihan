@@ -356,6 +356,31 @@ html{height:100%;height:var(--vh,100dvh);width:100%;overflow:hidden;overscroll-b
 /* Telegram desktop: bar atas mulai dari tepi atas, sisi kanan disisakan untuk tombol Telegram */
 :root.tgdesk{--st:0px}
 :root.tgdesk .tb{padding-right:116px}
+#pg-cx{overflow:auto}
+.cxw{max-width:600px;margin:0 auto;display:flex;flex-direction:column;gap:12px;padding:2px 2px 16px}
+.cxw .card{padding:16px;border-radius:14px}
+.cxh{display:flex;align-items:center;gap:10px;margin-bottom:12px}.cxh h3{margin:0;font-size:16px}
+.cxb{width:40px;height:40px;border-radius:12px;background:var(--ac);color:var(--bg);display:grid;place-items:center;flex:none}.cxb .ic{width:20px;height:20px}
+.cxw input[type=text],.cxw input[type=number]{width:100%;box-sizing:border-box}
+.cxr{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.cxg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.cxg div{background:var(--tile);border:1px solid var(--bd);border-radius:10px;padding:10px 6px;text-align:center}.cxg b{display:block;font-size:18px}.cxg span{font-size:11px;color:var(--mut)}
+.cxw .seg{display:flex;gap:6px}.cxw .seg .chip{flex:1;text-align:center;padding:8px}
+/* ===== profil: semua kartu dalam satu layar (tanpa tab), penuh lebar jendela ===== */
+#pg-prof .ptabs{display:none!important}
+#pg-prof.on{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:"hero hero hero" "stat stat wk" "tg ex kirim";gap:12px;align-items:start;overflow:auto}
+#pg-prof .two,#pg-prof .stack{display:contents!important}
+#pg-prof .hero{grid-area:hero;margin:0}
+#pg-prof .card{display:block!important;margin:0!important;min-height:0;overflow:visible}
+#pg-prof .two>.stack:first-child>.card:first-child{grid-area:stat}
+#pg-prof .two>.stack:first-child>.card:last-child{grid-area:tg}
+#pg-prof .two>.stack:last-child>.card:first-child{grid-area:wk}
+#pg-prof .two>.stack:last-child>.card:last-child{grid-area:ex}
+#pg-prof>.card{grid-area:kirim}
+@media(max-width:900px){#pg-prof.on{grid-template-columns:1fr;grid-template-areas:"hero" "stat" "wk" "tg" "ex" "kirim"}}
+/* ===== challenge: penuhi jendela ===== */
+.cxw{max-width:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));align-items:start;gap:12px}
+@media(min-width:1100px){.cxw>.card:first-child{grid-column:span 2}}
 </style>
 </head>
 <body>
@@ -368,6 +393,7 @@ html{height:100%;height:var(--vh,100dvh);width:100%;overflow:hidden;overscroll-b
       <button data-p="cal"><span><i data-ic="calendar-check"></i></span><span class="t">Kalender</span></button>
       <button data-p="log"><span><i data-ic="clipboard-list"></i></span><span class="t">Riwayat latihan</span></button>
       <button data-p="tgt"><span><i data-ic="target"></i></span><span class="t">Catatan target</span></button>
+      <button data-p="cx"><span><i data-ic="trophy"></i></span><span class="t">Challenge</span></button>
       <button data-p="hist"><span><i data-ic="send"></i></span><span class="t">Riwayat kirim</span></button>
       <div class="streak"><b id="sk">0</b><small id="sks">hari beruntun</small></div>
     </div>
@@ -385,6 +411,7 @@ html{height:100%;height:var(--vh,100dvh);width:100%;overflow:hidden;overscroll-b
       <div class="page" id="pg-prof"></div>
       <div class="page" id="pg-log"></div>
       <div class="page" id="pg-tgt"></div>
+      <div class="page" id="pg-cx"></div>
       <div class="page" id="pg-hist"></div>
     </div>
   </div>
@@ -437,16 +464,82 @@ function stats(L){
   ks.forEach(k=>{if(prev){const n=new Date(prev+"T00:00:00");n.setDate(n.getDate()+1);run=dk(n)===k?run+1:1}else run=1;bs=Math.max(bs,run);prev=k});
   return{ks,reps,sets,tsec,best,ex,cur,bs};
 }
+// ---------- total kumulatif (jendela 5 bulan, bergeser per hari) ----------
+function addTo(o,ex,reps){o.reps=(o.reps||0)+reps;o.sets=(o.sets||0)+1;o.ex=o.ex||{};const e=o.ex[ex]||(o.ex[ex]={reps:0,sets:0});e.reps+=reps;e.sets++}
+function sumDays(D){const r={reps:0,sets:0,days:0,ex:{}};Object.keys(D||{}).forEach(k=>{const o=D[k];if(!o.reps&&!o.sets)return;r.days++;r.reps+=o.reps;r.sets+=o.sets;Object.keys(o.ex).forEach(x=>{const e=r.ex[x]||(r.ex[x]={reps:0,sets:0});e.reps+=o.ex[x].reps;e.sets+=o.ex[x].sets})});return r}
+const cutTot=()=>{const c=new Date();c.setMonth(c.getMonth()-5);return dk(c)};
+function totTrim(){if(!S.tot||!S.tot.d)return;const c=cutTot();let ch=false;Object.keys(S.tot.d).forEach(k=>{if(k<=c){delete S.tot.d[k];ch=true}});if(ch)save()}
+function totAdd(k,ex,reps){
+  const A=cxActs().filter(a=>!a.ex||a.ex.indexOf(ex)>=0);
+  if(A.length){A.forEach(a=>addTo((a.log[k]=a.log[k]||{}),ex,reps));return true}   // masuk ke semua challenge aktif yang cocok
+  if(!S.tot||!S.tot.d)S.tot={d:{}};
+  addTo((S.tot.d[k]=S.tot.d[k]||{}),ex,reps);
+}
+function totInit(){
+  if(S.tot&&S.tot.d)return;S.tot={d:{}};
+  Object.keys(S.log).sort().forEach(k=>{(S.log[k].sets||[]).forEach(x=>addTo((S.tot.d[k]=S.tot.d[k]||{}),x.ex,x.reps))});
+  save();
+}
+const totSum=()=>sumDays(S.tot&&S.tot.d);
+// ---------- challenge berhari-hari / berminggu-minggu ----------
+const cxDay=a=>Math.floor((new Date(dk()+"T00:00:00")-new Date(a.start+"T00:00:00"))/864e5)+1;
+function cxAct(){
+  const a=S.cx&&(S.cx.l||[]).find(c=>c.id===S.cx.act);if(!a)return null;
+  if(cxDay(a)>a.days){S.cx.act=null;a.done=true;save();return null}
+  return a;
+}
+let cxU=1,cxSel=null;
+function cxActs(){
+  if(!S.cx)return[];
+  if(S.cx.act&&!S.cx.acts)S.cx.acts=[S.cx.act];S.cx.act=null;
+  const ids=S.cx.acts||[],r=[];
+  ids.forEach(id=>{const c=(S.cx.l||[]).find(x=>x.id===id);if(!c)return;if(cxDay(c)>c.days){c.done=true;return}r.push(c)});
+  if(r.length!==ids.length){S.cx.acts=r.map(c=>c.id);save()}
+  return r;
+}
+const cxTg=c=>c.tg?" · target "+sumDays(c.log).reps+"/"+c.tg+" reps":"";
+function renderCx(){
+  if(!S.cx)S.cx={l:[],acts:[]};const el=$("#pg-cx"),A=cxActs(),L=S.cx.l,M=S.cx.mode||"all",sel=cxSel||[S.cur];
+  const rows=o=>Object.keys(o.ex).map(x=>`<div class="li"><span>${esc(x)}</span><b>${o.ex[x].reps} reps · ${o.ex[x].sets} set</b></div>`).join("");
+  const tile=(v,l)=>`<div><b>${v}</b><span>${l}</span></div>`;
+  let h='<div class="cxw">';
+  A.forEach(a=>{const t=sumDays(a.log),n=Math.min(cxDay(a),a.days),td=a.log[dk()]||{reps:0};
+    h+=`<div class="card"><div class="cxh"><span class="cxb">${ico("trophy")}</span><div><h3>${esc(a.name)}</h3><div class="mut" style="font-size:12px">Mulai ${a.start} · ${a.days} hari</div><div class="mut" style="font-size:12px">Latihan: ${esc((a.ex||[]).join(", ")||"semua")}</div></div></div><div class="tr"><i style="width:${Math.round(n/a.days*100)}%"></i></div><div class="mut" style="font-size:12px;margin-top:4px">Hari ke-${n} dari ${a.days}</div>${a.tg?`<div class="tr" style="margin-top:10px"><i style="width:${Math.min(100,Math.round(t.reps/a.tg*100))}%"></i></div><div class="mut" style="font-size:12px;margin-top:4px">Target ${t.reps} / ${a.tg} reps${t.reps>=a.tg?" ✅":""}</div>`:""}<div class="cxg">${tile(td.reps||0,"reps hari ini")}${tile(t.reps,"total reps")}${tile(t.days,"hari latihan")}</div>${rows(t)}<button class="b" data-end="${a.id}" style="margin-top:10px;width:100%">Akhiri challenge</button></div>`});
+  h+=`<div class="card"><div class="cxh"><span class="cxb">${ico("trophy")}</span><div><h3>Challenge baru</h3><div class="mut" style="font-size:12px">Boleh dijalankan bersamaan dengan challenge lain</div></div></div><input type="text" id="cx-n" placeholder="Nama challenge, mis. 100 push up"><div class="mut" style="font-size:12px;margin-top:12px">Latihan yang dihitung di challenge ini</div><div class="cxr" style="margin-top:6px">${S.ex.map(x=>`<button class="chip ${sel.includes(x)?"on":""}" data-cxe="${esc(x)}">${esc(x)}</button>`).join("")}</div><div class="cxr"><input type="number" id="cx-d" min="1" value="30" style="width:90px"><button class="chip ${cxU===1?"on":""}" id="cx-u1">hari</button><button class="chip ${cxU===7?"on":""}" id="cx-u7">minggu</button></div><div class="cxr">${[7,14,30,60].map(n=>`<button class="chip" data-pre="${n}">${n} hari</button>`).join("")}</div><div class="mut" style="font-size:12px;margin-top:12px">Target total reps (boleh dikosongkan)</div><input type="number" id="cx-t" min="1" placeholder="mis. 1000" style="margin-top:6px"><button class="b p" id="cx-go" style="margin-top:14px;width:100%">Mulai challenge</button></div>`;
+  h+=`<div class="card"><div class="cxh"><h3>Isi laporan Telegram</h3></div><div class="seg"><button class="chip ${M==="cx"?"on":""}" data-m="cx">Challenge saja</button><button class="chip ${M==="reg"?"on":""}" data-m="reg">Tanpa challenge</button><button class="chip ${M==="all"?"on":""}" data-m="all">Lengkap</button></div><div class="mut" style="font-size:12px;margin-top:8px">${M==="cx"?"Laporan hanya berisi latihan challenge.":M==="reg"?"Laporan berisi latihan biasa dan total semua hari, tanpa challenge.":"Laporan berisi latihan hari itu, total semua hari, dan challenge."}</div></div>`;
+  const old=L.filter(c=>A.indexOf(c)<0);
+  if(old.length)h+=`<div class="card"><div class="cxh"><h3>Challenge sebelumnya</h3></div>${old.slice().reverse().map(c=>{const t=sumDays(c.log);return`<div class="li"><span>${esc(c.name)}<div class="mut" style="font-size:12px">${c.days} hari · ${esc((c.ex||[]).join(", "))}${c.tg?" · target "+c.tg:""}</div></span><b>${t.reps} reps</b></div>`}).join("")}</div>`;
+  const R=totSum();let cr=0,cs=0;L.forEach(c=>{const t=sumDays(c.log);cr+=t.reps;cs+=t.sets});
+  h+=`<div class="card"><div class="cxh"><h3>Total gabungan</h3></div><div class="cxg">${tile(R.reps,"rutin (5 bln)")}${tile(cr,"challenge")}${tile(R.reps+cr,"gabungan")}</div><div class="mut" style="font-size:12px;text-align:center">${R.sets+cs} set seluruhnya</div></div></div>`;
+  el.innerHTML=h;
+  const rr=f=>{const v=[$("#cx-n").value,$("#cx-d").value,$("#cx-t").value];if(f)f();renderCx();$("#cx-n").value=v[0];$("#cx-d").value=v[1];$("#cx-t").value=v[2]};
+  $("#cx-go").onclick=()=>{const n=$("#cx-n").value.trim(),d=Math.round(Number($("#cx-d").value)*cxU),tg=Math.round(Number($("#cx-t").value))||0;if(!n||!(d>0))return toast("Isi nama dan durasi dulu");if(!sel.length)return toast("Pilih minimal satu latihan");const c={id:Date.now(),name:n,days:d,start:dk(),ex:sel.slice(),tg:tg>0?tg:0,log:{}};S.cx.l.push(c);S.cx.acts=(S.cx.acts||[]).concat(c.id);cxSel=null;save();renderCx();toast("Challenge dimulai!")};
+  document.querySelectorAll("[data-end]").forEach(b=>b.onclick=()=>{const id=Number(b.dataset.end),c=L.find(x=>x.id===id);if(c)c.done=true;S.cx.acts=(S.cx.acts||[]).filter(x=>x!==id);save();renderCx()});
+  [1,7].forEach(u=>{$("#cx-u"+u).onclick=()=>rr(()=>{cxU=u})});
+  document.querySelectorAll("[data-pre]").forEach(b=>b.onclick=()=>{rr(()=>{cxU=1});$("#cx-d").value=b.dataset.pre});
+  document.querySelectorAll("[data-cxe]").forEach(b=>b.onclick=()=>rr(()=>{const x=b.dataset.cxe;cxSel=sel.includes(x)?sel.filter(y=>y!==x):sel.concat(x)}));
+  document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{S.cx.mode=b.dataset.m;save();renderCx()});
+}
 // ---------- ringkasan & kirim ----------
 function summary(k){
-  const d=day(k),by={};d.sets.forEach(s=>by[s.ex]=(by[s.ex]||[]).concat(s.reps));
+  if((S.cx&&S.cx.mode)==="cx"){let t="Laporan challenge "+(S.cfg.name||"")+" – "+k+"\n",any=false;
+    (S.cx.l||[]).forEach(c=>{const o=c.log[k];if(!o||!o.reps)return;any=true;const T=sumDays(c.log);t+="\n🏁 "+c.name+"\n";Object.keys(o.ex).forEach(x=>{t+="• "+x+": "+o.ex[x].reps+" reps ("+o.ex[x].sets+" set)\n"});t+="Hari ini: "+o.reps+" reps\nTotal challenge: "+T.reps+" reps, "+T.sets+" set, "+T.days+" hari latihan\n"+(c.tg?"Target: "+T.reps+"/"+c.tg+" reps\n":"")});
+    if(!any)t+="(belum ada latihan challenge)\n";return t.trim()}
+  const M=(S.cx&&S.cx.mode)||"all",d=day(k),SS=M==="reg"?d.sets.filter(s=>!s.cx):d.sets,by={};SS.forEach(s=>by[s.ex]=(by[s.ex]||[]).concat(s.reps));
   let t="Laporan latihan "+(S.cfg.name||"")+" – "+k+"\n";const ks=Object.keys(by);
   if(!ks.length)t+=(S.rest&&S.rest[k]?"😴 Hari istirahat":"(belum ada repetisi tercatat)")+"\n";
   ks.forEach(x=>{t+="• "+x+": "+by[x].reduce((a,b)=>a+b,0)+" reps ("+by[x].length+" set)\n"});
-  const tr=d.sets.reduce((a,s)=>a+s.reps,0);
-  if(tr)t+="Total: "+tr+" reps, "+d.sets.length+" set\n";
-  const tgs=d.sets.filter(s=>s.tg);if(tgs.length)t+="🎯 Target tercapai: "+tgs.filter(s=>s.hit).length+"/"+tgs.length+"\n";
+  const tr=SS.reduce((a,s)=>a+s.reps,0);
+  if(tr)t+="Total: "+tr+" reps, "+SS.length+" set\n";
+  const tgs=SS.filter(s=>s.tg);if(tgs.length)t+="🎯 Target tercapai: "+tgs.filter(s=>s.hit).length+"/"+tgs.length+"\n";
   const sn=streakNow();if(sn)t+="🔥 Streak: "+sn+" hari\n";
+  if(M!=="reg")((S.cx&&S.cx.l)||[]).forEach(c=>{const o=c.log[k];if(o&&o.reps)t+="🏁 "+c.name+": "+o.reps+" reps hari ini (total challenge "+sumDays(c.log).reps+" reps"+cxTg(c).replace(" · target ",", target ")+")\n"});
+  const st=totSum();
+  if(st.reps){
+    t+="\n📊 Total semua hari ("+st.days+" hari latihan)\n";
+    Object.keys(st.ex).forEach(x=>{t+="• "+x+": "+st.ex[x].reps+" reps ("+st.ex[x].sets+" set)\n"});
+    t+="Total keseluruhan: "+st.reps+" reps, "+st.sets+" set\n";
+  }
   return t.trim();
 }
 async function send(k,auto){
@@ -478,8 +571,8 @@ function checkMidnight(){
   Object.keys(S.rest||{}).sort().forEach(k=>{if(k<c||k>=now||(k===yk&&h<10))return;const d=day(k);if(!d.sent&&!d.sets.length)send(k,true)});
 }
 // ---------- navigasi ----------
-const PG=["home","prof","cal","log","tgt","hist"];
-function go(p){PG.forEach(x=>{$("#pg-"+x).classList.toggle("on",x===p);const b=document.querySelector('[data-p="'+x+'"]');if(b)b.classList.toggle("on",x===p)});$("#me").classList.toggle("on",p==="prof");if(p==="cal"&&window.__kalRender)__kalRender();if(p==="prof")renderProf();if(p==="hist")renderHist();if(p==="log")renderLogPg();if(p==="tgt")renderTgt()}
+const PG=["home","prof","cal","log","tgt","cx","hist"];
+function go(p){PG.forEach(x=>{$("#pg-"+x).classList.toggle("on",x===p);const b=document.querySelector('[data-p="'+x+'"]');if(b)b.classList.toggle("on",x===p)});$("#me").classList.toggle("on",p==="prof");if(p==="cal"&&window.__kalRender)__kalRender();if(p==="prof")renderProf();if(p==="hist")renderHist();if(p==="log")renderLogPg();if(p==="tgt")renderTgt();if(p==="cx")renderCx()}
 document.querySelectorAll(".nav [data-p]").forEach(b=>b.onclick=()=>go(b.dataset.p));
 document.querySelectorAll("#htabs [data-t]").forEach(b=>b.onclick=()=>{$(".home").dataset.t=b.dataset.t;document.querySelectorAll("#htabs [data-t]").forEach(x=>x.classList.toggle("on",x===b))});
 $("#me").onclick=()=>go("prof");$("#me").onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go("prof")}};
@@ -501,7 +594,7 @@ function renderCounter(){
   const tgo=$("#tg-go");if(tgo)tgo.onclick=()=>{const r=Math.round(Number($("#tg-reps").value)),s=Math.round(Number($("#tg-min").value)*Number($("#tg-u").value));if(!(r>0)||!(s>=5))return toast("Isi target reps dan durasi (minimal 5 detik)");startTarget(r,s,null)};
   const tgx=$("#tg-stop");if(tgx)tgx.onclick=()=>{tStop();CH=false;S.chId=null;T={target:0,run:false,base:0,start:0,lt:-1};renderTimer();renderCounter();pushLive()};
   const tgf=$("#tg-fin");if(tgf)tgf.onclick=()=>{tStop();finishCh();renderTimer()};
-  $("#addset").onclick=()=>{if(!N)return toast("Isi repetisi dulu");if(!activeSes())startSes();const d=day(dk());d.sets.push({ex:S.cur,reps:N,t:Date.now(),ses:activeSes().id});d.sent=false;N=0;bumpStreak();save();renderCounter();refresh();pushDay(dk());pushLive()};
+  $("#addset").onclick=()=>{if(!N)return toast("Isi repetisi dulu");if(!activeSes())startSes();const d=day(dk());d.sets.push({ex:S.cur,reps:N,t:Date.now(),ses:activeSes().id});d.sent=false;if(totAdd(dk(),S.cur,N))d.sets[d.sets.length-1].cx=1;N=0;bumpStreak();save();renderCounter();refresh();pushDay(dk());pushLive()};
   $("#addex").onclick=()=>{const v=$("#newex").value.trim();if(!v)return;if(!S.ex.includes(v))S.ex.push(v);S.cur=v;save();renderCounter()};
 }
 function renderToday(){
@@ -517,10 +610,11 @@ function renderToday(){
 }
 function renderSend(){
   const k=dk(),d=day(k);
-  $("#p-send").innerHTML=`<h3>Kirim laporan</h3><pre>${esc(summary(k))}</pre>
+  $("#p-send").innerHTML=`<h3>Kirim laporan</h3><div class="seg" id="sm" style="display:flex;gap:6px;margin:6px 0">${[["all","Lengkap"],["cx","Challenge saja"],["reg","Semua hari tanpa challenge"]].map(m=>`<button class="chip ${((S.cx&&S.cx.mode)||"all")===m[0]?"on":""}" data-sm="${m[0]}" style="flex:1">${m[1]}</button>`).join("")}</div><pre>${esc(summary(k))}</pre>
   <button class="g" id="finish" ${d.sent?"disabled":""}>${d.sent?"Sudah terkirim hari ini "+ico("check"):"Selesai hari ini &amp; kirim"}</button>
   <div class="note hint">${d.sent?'<span class="done">Laporan hari ini sudah dikirim ke '+esc(S.cfg.to)+'.</span>':(S.cfg.auto?"Jika belum dikirim, laporan terkirim otomatis setelah lewat jam 12 malam.":"Kirim otomatis nonaktif.")}</div>${S.rest&&S.rest[k]&&!d.sets.length&&!d.sent?'<div class="note">Hari istirahat dikirim otomatis besok jam 10 pagi.</div>':""}`;
   $("#finish").onclick=()=>send(k,false);
+  document.querySelectorAll("[data-sm]").forEach(b=>b.onclick=()=>{if(!S.cx)S.cx={l:[],act:null};S.cx.mode=b.dataset.sm;save();renderSend();if($("#pg-cx").classList.contains("on"))renderCx()});
 }
 function renderWeek(){
   const wk=[];for(let i=6;i>=0;i--){const c=new Date();c.setDate(c.getDate()-i);const l=S.log[dk(c)];wk.push({l:c.toLocaleDateString("id-ID",{weekday:"short"}),r:l?l.sets.reduce((a,x)=>a+x.reps,0):0})}
@@ -695,7 +789,7 @@ function endSes(){const a=activeSes();if(a){a.end=Date.now();S.curSes=null;save(
 // hapus otomatis data yang lebih lama dari 7 hari (hari ke-8 menghapus hari pertama)
 async function pruneRemote(c){if(!canSync()||lastP===c)return;lastP=c;try{const s=await DB.collection("days").get();s.docs.forEach(d=>{if(d.id<c)DB.doc("days/"+d.id).delete().catch(()=>{})})}catch(e){}}
 function prune(){
-  const c=cutKey(),cs=S.curSes;
+  totTrim();const c=cutKey(),cs=S.curSes;
   if(cs&&cs.k!==dk()){const d=S.log[cs.k],s=d&&(d.ses||[]).find(x=>x.id===cs.id);if(s&&!s.end){s.end=new Date(cs.k+"T23:59:59").getTime();pushDay(cs.k)}S.curSes=null}
   let ch=false;if(S.rest){const c2=new Date();c2.setDate(c2.getDate()-60);const ck=dk(c2);Object.keys(S.rest).forEach(k=>{if(k<ck){delete S.rest[k];ch=true}})}
   Object.keys(S.log).forEach(k=>{if(k<c){delete S.log[k];ch=true}});
@@ -774,7 +868,7 @@ function startFriend(){
 async function decide(){
   if(location.hash==="#friend"||(DB&&!CAN)){startFriend();return}
   setMode(false);
-  if(!booted){booted=true;await restore();if(!S.str){const t=stats();S.str={cur:t.cur,best:t.bs,last:t.ks.length?t.ks[t.ks.length-1]:""};save()}refresh();if(!S.cfg.to)showOb();prune();checkMidnight();setInterval(()=>{prune();checkMidnight()},30000);document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!FR)checkMidnight()})}
+  if(!booted){booted=true;await restore();totInit();if(!S.str){const t=stats();S.str={cur:t.cur,best:t.bs,last:t.ks.length?t.ks[t.ks.length-1]:""};save()}refresh();if(!S.cfg.to)showOb();prune();checkMidnight();setInterval(()=>{prune();checkMidnight()},30000);document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!FR)checkMidnight()})}
   seedSync();
 }
 $("#vf").onclick=()=>{location.hash="friend"};$("#fb").onclick=()=>{location.hash=""};
@@ -802,7 +896,7 @@ function finishCh(){
 function saveCh(n,tg,used,ex){
   const d=day(dk());if(!activeSes())startSes();
   const hit=n>=tg.reps,now=Date.now();
-  d.sets.push({ex,reps:n,t:now,ses:activeSes().id,tg:{secs:tg.secs,reps:tg.reps},hit,used});d.sent=false;
+  d.sets.push({ex,reps:n,t:now,ses:activeSes().id,tg:{secs:tg.secs,reps:tg.reps},hit,used});d.sent=false;if(totAdd(dk(),ex,n))d.sets[d.sets.length-1].cx=1;
   (S.tlog=S.tlog||[]).push({t:now,ex,reps:n,secs:tg.secs,goal:tg.reps,hit,used});S.tlog=S.tlog.slice(-300);
   const cc=S.chId&&(S.ch||[]).find(x=>x.id===S.chId);if(cc){if(hit){cc.st="selesai";cc.res={n,hit,used,t:now};delete cc.last}else cc.last={n,t:now}}S.chId=null;
   N=0;bumpStreak();save();renderCounter();refresh();pushDay(dk());pushLive();
